@@ -130,6 +130,12 @@ async def main():
         await ch.send_delta(CHAT, w, stream_id="v")
     await ch.send_delta(CHAT, "", stream_id="v", stream_end=True)
     ok(not c.named("send_message"), "a streamed [SILENT] posts nothing")
+    c.calls.clear()
+    await ch.send_delta(CHAT, "**", stream_id="w")
+    ok(not c.named("send_message"), "a stream doesn't start with markup alone")
+    await ch.send_delta(CHAT, "Weather:** sunny", stream_id="w")
+    await ch.send_delta(CHAT, "", stream_id="w", stream_end=True)
+    ok(c.named("send_message")[0]["content"].startswith("*Weather:*"), "...it starts once there are words, as bold")
 
     await ch.stop()
     print(f"\nAll {n} checks passed.")

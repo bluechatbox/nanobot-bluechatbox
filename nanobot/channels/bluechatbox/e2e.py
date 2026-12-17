@@ -620,7 +620,7 @@ class E2e:
         d = self._device
         system = {"Darwin": "Mac", "Windows": "Windows", "Linux": "Linux"}.get(platform.system(), "a computer")
         args: Dict[str, Any] = {
-            "device_id": self._st["device_id"], "platform": "nanobot", "label": f"nanobot on {system}",
+            "device_id": self._st["device_id"], "platform": "other", "label": f"nanobot on {system}",
             "packages": [_b64(d.key_package()) for _ in range(20 - unused)],
         }
         if unused == 0:

@@ -612,8 +612,8 @@ class BlueChatBoxChannel(BaseChannel):
         text = bcb_bullets(rec["text"]).strip()
         if SILENT.match(text):
             text = ""
-        if not final and not rec.get("mid") and _maybe_silent(text):
-            return  # could still become [SILENT]: wait for more before showing anything
+        if not final and not rec.get("mid") and (_maybe_silent(text) or not re.search(r"\w", text)):
+            return  # could still become [SILENT], or only markup so far ("**"): wait for more first
         # A reply that has outgrown one message: finish this message and carry on in a new one.
         while len(text) > MAX_MESSAGE_LENGTH:
             head = split_text(text)[0]

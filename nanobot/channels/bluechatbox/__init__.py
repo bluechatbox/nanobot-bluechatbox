@@ -1,0 +1,1 @@
+"""BlueChatBox channel package."""

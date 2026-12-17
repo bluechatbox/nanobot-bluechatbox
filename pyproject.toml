@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nanobot-bluechatbox"
+version = "0.1.0"
+description = "BlueChatBox channel for nanobot: chat with your agent from the BlueChatBox app on iPhone, Android, Mac and the web, with optional end-to-end encryption."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "BlueChatBox", email = "support@bluechatbox.com" }]
+keywords = ["nanobot", "bluechatbox", "channel", "chat", "agent"]
+dependencies = [
+  "nanobot-ai>=0.5.1",
+  "httpx>=0.27",
+  "cryptography>=42",
+  "bluechatbox-mls>=0.1.2; sys_platform != 'win32'",
+]
+
+[project.urls]
+Homepage = "https://bluechatbox.com"
+Source = "https://github.com/bluechatbox/nanobot-bluechatbox"
+
+# The channel lives inside nanobot's own channels folder, where nanobot looks for channels.
+# Only this channel's folder is shipped: nanobot's own files are never touched.
+[tool.hatch.build.targets.wheel]
+only-include = ["nanobot/channels/bluechatbox"]
+exclude = ["**/tests/**"]
+
+[tool.hatch.build.targets.sdist]
+include = ["nanobot/channels/bluechatbox", "tests", "README.md", "LICENSE", "CHANGELOG.md"]

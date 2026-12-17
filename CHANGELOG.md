@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0
+
+- Buttons: nanobot's message buttons and a new `bluechatbox_choices` tool show as tap buttons.
+- Reactions: your reactions reach the agent with your next message.
+- Long tasks: a task card after 20 seconds, with what the agent is doing and a Stop button.
+- Side chats: more chats with your agent, each its own conversation, titled from your first words;
+  the agent can suggest a new chat (Move / Stay here); Instructions; clearing or deleting a chat starts
+  its conversation fresh.
+- Scheduled jobs: nanobot's cron jobs from your chats show in the app's Scheduled list, with pause,
+  resume and delete.
+- Groups: the agent answers when addressed. Other people's turns run with nanobot's tools switched off;
+  for anything that needs a tool the agent asks you with a card, and runs that one request once you OK it.
+- Tools: read, search, pin, polls, edit and delete its own messages, About line, picture, bug reports.
+- Places, meeting points, contacts and polls reach the agent as text; replies quote the message they answer.
+- A reply cut short by a crash or restart is answered again on the next start.
+- Encryption covers the new parts: buttons, task cards, polls, chat titles and job titles.
+
 ## 0.1.1
 
 - End-to-end encryption now starts: this computer registers as a device BlueChatBox accepts.

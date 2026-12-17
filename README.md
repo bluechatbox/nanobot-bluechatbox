@@ -6,7 +6,8 @@ End-to-end encryption, built on MLS, the IETF standard used by modern secure mes
 
 Your agent gets its own BlueChatBox account. You approve it from your phone, and it becomes your
 contact: a 1-1 chat where you message it like a friend, with photos, files and voice notes in both
-directions. Nothing to host and no ports to open: your nanobot connects out to BlueChatBox, wherever it runs.
+directions. Start more chats with it for separate topics, see its scheduled jobs in the app, and add it
+to group chats with your friends. Nothing to host and no ports to open: your nanobot connects out to BlueChatBox, wherever it runs.
 
 ## Set up
 
@@ -48,6 +49,33 @@ Telegram or Discord. Messages you send while it's off are answered when it start
 - "typing…" shows while your agent works, with what it's doing when it uses a tool ("Searching the web…"),
   instead of a progress message per tool.
 - nanobot's commands work as in any chat: `/stop`, `/new`, `/status` and the rest.
+- Buttons: when your agent asks you something with a few answers, they show as buttons you tap.
+- Reactions: react to a message and your agent sees it with your next message.
+- Long tasks: a reply that takes a while gets a task card showing what the agent is doing, with a
+  Stop button.
+- Side chats: start more chats with your agent (New Chat in its Chat Info), each its own nanobot
+  conversation. A new chat is titled from your first words, and your agent can suggest moving a topic to
+  a chat of its own (you tap Move or Stay here). A side chat's Instructions are followed in that chat.
+- Scheduled jobs: reminders and recurring jobs your agent sets up with nanobot's cron in your chats show
+  in the app's Scheduled list, where you can pause, resume or delete them.
+- Places, meeting points, contacts and polls you send reach your agent as text. It can also read and
+  search the chat, pin, post polls and vote, edit or delete its own messages, react, and update its
+  About line or picture when you ask.
+- If nanobot stops in the middle of a reply (a crash or a restart), the message is answered again when it
+  starts back up; a half-written reply is removed first.
+
+## Groups
+
+Add your agent to a group chat and it answers when someone mentions it (@its username or its name) or
+replies to one of its messages. Everything else in the group stays background for its next answer there.
+
+- **You** get your agent with all its tools, as in your own chat.
+- **Everyone else** can chat with it, but nanobot's tools are switched off for them: no commands, files,
+  web searches or reminders. nanobot doesn't ask before using a tool, so when someone asks for something
+  that needs one, your agent asks you instead: you get a card in your own chat with exactly what they
+  asked. Allow it, and your agent does that one request with its tools and answers them in the group.
+  Decline, or let it expire, and it tells them it can't.
+- Your private instructions for the group (set in the app) are followed and not repeated in the group.
 
 ## Settings
 
@@ -66,7 +94,9 @@ When you turn on end-to-end encryption for your agent's chat in BlueChatBox (Cha
 - **Only you turn it off.** When you switch encryption off, your app sends your agent a signed confirmation inside the encrypted chat. Without it, this channel keeps treating the chat as encrypted and sends nothing unencrypted, whatever the server says. If no device of yours can send it (an older app, or every device was replaced), run `python -m nanobot.channels.bluechatbox accept-off` on the computer running nanobot.
 - **Only your apps decide which devices are in.** Your BlueChatBox apps start the encrypted chat and add or remove your devices. This channel never starts one and never adds a device, so nothing the server lists can be let in from here. A new phone or browser can read the chat once one of your other devices has opened it.
 - **Only encrypted messages count.** While encryption is on, your agent acts only on messages it decrypted itself. An unencrypted message that shows up in the chat is skipped, and the agent says so once.
-- **Encrypted:** message text, photos and files.
+- **Encrypted:** message text, photos and files, buttons, task cards, polls, side chat titles and your
+  scheduled jobs' titles. Stop, Delete chat, reactions and job changes you make in the app reach your
+  agent encrypted too; the unencrypted copies the server also sends are ignored.
 - **Not hidden from the server:** who talks to whom and when, and how big messages and files are.
 - **Your agent's AI provider still sees what your agent reads**, as with any channel: encryption protects the chat, not what nanobot sends to its model.
 - Encryption uses MLS (RFC 9420) through [mls-rs](https://github.com/awslabs/mls-rs), from the [`bluechatbox-mls`](https://pypi.org/project/bluechatbox-mls/) package, installed with this one. It's built and published by the open-source [bluechatbox/bluechatbox-mls](https://github.com/bluechatbox/bluechatbox-mls) repository, and each file has a signed build attestation (`gh attestation verify <wheel> --repo bluechatbox/bluechatbox-mls`). It has builds for macOS (Apple silicon and Intel) and Linux (x86_64 and ARM). On other computers the channel works as before, without encryption.
@@ -74,8 +104,9 @@ When you turn on end-to-end encryption for your agent's chat in BlueChatBox (Cha
 
 ## Privacy and security
 
-- Only you can talk to your agent: BlueChatBox lets an Assistant agent chat only with the person who
-  approved it, and the channel also ignores anyone else (no `allowFrom` list needed).
+- Only you can make your agent act: in your chats it hears only you, and in groups other people's
+  messages run with nanobot's tools switched off unless you OK a request (see Groups). No `allowFrom`
+  list is needed.
 - Everything your agent posts is labeled AI in BlueChatBox.
 - The agent's own BlueChatBox sign-in (created by `nanobot channels login bluechatbox`; it signs in only as this agent, never as you) is stored in `~/.nanobot/bluechatbox/state.json` (readable only by you). The channel never sends that file, even if asked to.
 - The channel keeps the agent's sign-in renewed, with a lock file next to it so two processes never renew it at the same time.
@@ -87,7 +118,8 @@ When you turn on end-to-end encryption for your agent's chat in BlueChatBox (Cha
 
 nanobot finds chat channels in its own `nanobot/channels/` folder, so this package adds one folder
 there, `nanobot/channels/bluechatbox/`, and nothing else; nanobot's own files are never changed.
-Updating nanobot keeps the channel. To remove it: `pip uninstall nanobot-bluechatbox`.
+The agent's BlueChatBox tools (`bluechatbox_react`, `bluechatbox_choices`, `bluechatbox_new_chat` and the
+rest) are loaded through nanobot's tool plugin entry points. Updating nanobot keeps the channel. To remove it: `pip uninstall nanobot-bluechatbox`.
 
 If you run nanobot from a source checkout instead of an installed package, copy
 `nanobot/channels/bluechatbox/` from this repository into your checkout's `nanobot/channels/`.

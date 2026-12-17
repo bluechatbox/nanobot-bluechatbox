@@ -24,6 +24,8 @@ OWNER, CHAT, OTHER = "owner-1", "chat-main", "chat-other"
 class FakeE2e:
     def __init__(self): self.sealed = False
     async def inbound_ok(self, m): return not self.sealed or m.get("decrypted")
+    async def pair_on(self, fresh=False): return self.sealed
+    def was_opened(self, m): return bool(m.get("decrypted"))
     def release(self): pass
 
 class FakeClient:

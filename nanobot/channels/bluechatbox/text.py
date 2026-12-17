@@ -131,3 +131,61 @@ def tool_status(name: str) -> str | None:
         if re.search(pattern, n):
             return label
     return "Working on it"
+
+
+def cut(text: str, n: int) -> str:
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
+
+
+def opening_words(text: str) -> str | None:
+    """A short title from a message's opening words ("Compare travel strollers")."""
+    t = re.sub(r"!?\[[^\]]*\]\([^)]*\)", " ", text or "")
+    t = re.sub(r"[*_~`#>]", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"^(hey|hi|hello|ok|okay|so|please|quick one|can you|could you|would you|help me)\b[\s,!:]*", "", t, flags=re.I)
+    t = t.rstrip("?.! ")
+    if not t:
+        return None
+    if len(t) > 40:
+        t = t[:40]
+        if " " in t[20:]:
+            t = t[: t.rfind(" ")]
+        t = t.rstrip(",;: ") + "…"
+    return t[:1].upper() + t[1:]
+
+
+def card_text(m: Any) -> str:
+    """Cards in a message (a place, a meeting point, a contact, a poll) as text the agent can read."""
+    out: list[str] = []
+    p = (m or {}).get("payload") if isinstance((m or {}).get("payload"), dict) else {}
+
+    def pick(k: str) -> Any:
+        v = (m or {}).get(k)
+        return v if v is not None else p.get(k)
+
+    loc = pick("location")
+    if isinstance(loc, dict):
+        try:
+            lat, lng = float(loc.get("lat")), float(loc.get("lng"))
+        except (TypeError, ValueError):
+            lat = lng = float("nan")
+        if abs(lat) <= 90 and abs(lng) <= 180:
+            what = "Meeting point" if pick("meeting_point") else "Live location" if pick("live_location") else "Location"
+            place = ", ".join(str(x).strip() for x in (loc.get("name"), loc.get("address")) if isinstance(x, str) and x.strip())
+            a, b = f"{lat:.6f}", f"{lng:.6f}"
+            out.append(f"[{what}: {a}, {b}{f' ({place})' if place else ''}, map: https://www.openstreetmap.org/?mlat={a}&mlon={b}#map=17/{a}/{b}]")
+    ct = pick("contact")
+    if isinstance(ct, dict) and isinstance(ct.get("username"), str) and ct["username"]:
+        name = f"{str(ct['name'])[:80]} " if isinstance(ct.get("name"), str) and ct["name"] else ""
+        out.append(f"[Contact: {name}(@{ct['username'].lstrip('@')[:40]} on BlueChatBox)]")
+    poll = pick("poll")
+    if isinstance(poll, dict) and isinstance(poll.get("question"), str):
+        opts = poll.get("options") if isinstance(poll.get("options"), list) else []
+        listed = "; ".join(
+            f"{(o or {}).get('id', i + 1)}. {str((o or {}).get('text') or (o or {}).get('label') or '')[:100]}"
+            + (f" ({o['votes']})" if isinstance((o or {}).get("votes"), int) else "")
+            for i, o in enumerate(opts)
+        )
+        out.append(f"[Poll: {poll['question'][:300]}{f' — {listed}' if listed else ''}{' (several answers allowed)' if poll.get('multiple') else ''}]")
+    return "\n".join(out)

@@ -1086,6 +1086,34 @@ class E2e:
             self._save_soon()
         return r
 
+    async def _poll_encrypted(self, args: Dict[str, Any], timeout: float) -> Any:
+        """create_poll in an encrypted chat: the question and options go inside; the server sees only how many
+        options there are."""
+        options = [str(o) for o in (args.get("options") or [])][:10]
+        multiple = bool(args.get("multiple"))
+        poll = {"question": str(args.get("question") or ""), "options": [{"id": i + 1, "text": t} for i, t in enumerate(options)], "multiple": multiple}
+        text = "\n".join([f"📊 {poll['question']}", *(f"• {t}" for t in options)])
+        e = await self._encrypt(args["chat_id"], {"text": text, "reply_to": None, "poll": poll})
+        meta: Dict[str, Any] = {"options": len(options), "multiple": multiple}
+        if args.get("ends_after"):
+            meta["ends_after"] = args["ends_after"]
+        r = await self.c.call_raw("send_message", {"chat_id": args["chat_id"], "e2e": {**e, "poll": meta}}, timeout=timeout)
+        mid = _message_id(r)
+        if mid:
+            self._sent_chat[mid] = args["chat_id"]
+            self._keep(_key_of(mid, e["msg"]), {"chat_id": args["chat_id"], "text": text, "at": time.time(), "own": True})
+            self._save_soon()
+        return r
+
+    async def _jobs_encrypted(self, args: Dict[str, Any], timeout: float) -> Any:
+        """The Scheduled list while the pair is encrypted: each job's title and schedule go inside."""
+        jobs = []
+        for j in args.get("jobs") or []:
+            rest = {k: v for k, v in j.items() if k not in ("title", "schedule")}
+            rest["e2e"] = await self._enc_title({"job_id": j.get("job_id"), "title": str(j.get("title") or ""), "schedule": j.get("schedule")})
+            jobs.append(rest)
+        return await self.c.call_raw("report_scheduled_jobs", {**args, "jobs": jobs}, timeout=timeout)
+
     async def _edit_encrypted(self, chat_id: str, args: Dict[str, Any], timeout: float) -> Any:
         body: Dict[str, Any] = {"text": str(args.get("content") or "")}
         if args.get("task"):
@@ -1436,6 +1464,18 @@ class E2e:
             return await c.call_raw(tool, args, timeout=timeout)
         if tool == "new_chat":
             return await self._titled(tool, args, lambda: self._new_chat_encrypted(args, timeout), timeout)
+        if tool == "report_scheduled_jobs":
+            return await self._titled(tool, args, lambda: self._jobs_encrypted(args, timeout), timeout)
+        if tool == "create_poll" and args.get("chat_id"):
+            if await self._on_for_send(args["chat_id"]):
+                return await self._poll_encrypted(args, timeout)
+            try:
+                return await c.call_raw(tool, args, timeout=timeout)
+            except Exception as e:
+                if not self._refused(e):
+                    raise
+                self._states.pop(args["chat_id"], None)
+                return await self._poll_encrypted(args, timeout)
         if tool == "set_chat_title" and args.get("chat_id"):
             async def enc_title():
                 rest = {k: v for k, v in args.items() if k != "title"}

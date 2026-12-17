@@ -708,7 +708,7 @@ class BlueChatBoxChannel(BaseChannel):
         sid = str(sender.get("user_id") or "")
         if m.get("side_chat") and self._side_on and cid not in self._chats:
             await self._refresh_chats()  # a chat started since the last look
-        group = Groups.is_group(m)
+        group = Groups.is_group(m) and not self._is_owner_chat(cid)  # a chat known here as the owner's is never a group
         if not cid or not sid or not owner:
             return  # an unknown sender or owner: never trusted
         if m.get("is_mine") or m.get("from_self") or sid == self._groups.me["user_id"]:

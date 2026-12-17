@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.2
+- A message in your own chats with the agent is never handled as a group message, whatever the server labels it, so the checks for your chats (including encryption) always apply.
+
 ## 0.2.1
 - With end-to-end encryption on for your chats with the agent, its replies in group chats were held back as if the group were encrypted too. Groups aren't part of your chats' encryption switch, so replies there now go out.
 

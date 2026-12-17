@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1
+- With end-to-end encryption on for your chats with the agent, its replies in group chats were held back as if the group were encrypted too. Groups aren't part of your chats' encryption switch, so replies there now go out.
+
 ## 0.2.0
 
 - Buttons: nanobot's message buttons and a new `bluechatbox_choices` tool show as tap buttons.

@@ -474,6 +474,9 @@ class E2e:
         return None
 
     async def _guard_off(self, chat_id: str, s: Dict[str, Any]) -> Dict[str, Any]:
+        if (not s.get("group_chat_id") and chat_id != self.owner_chat
+                and not (self.is_pair_chat and self.is_pair_chat(chat_id))):
+            return s  # not a chat of the pair (a group chat with other people): the pair's switch isn't about it
         main = str(s.get("group_chat_id") or self.owner_chat or chat_id)
         if s.get("on"):
             if self._st:

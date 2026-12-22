@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nanobot-bluechatbox"
-version = "0.2.2"
+version = "0.2.3"
 description = "BlueChatBox channel for nanobot: chat with your agent from the BlueChatBox app on iPhone, Android, Mac and the web, with optional end-to-end encryption."
 readme = "README.md"
 license = "MIT"

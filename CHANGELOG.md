@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.3
+- The README now says that recent decrypted messages (up to 5,000) are kept as plain text on the computer running the agent. Nothing else changed.
+
 ## 0.2.2
 - A message in your own chats with the agent is never handled as a group message, whatever the server labels it, so the checks for your chats (including encryption) always apply.
 

@@ -100,7 +100,7 @@ When you turn on end-to-end encryption for your agent's chat in BlueChatBox (Cha
 - **Not hidden from the server:** who talks to whom and when, and how big messages and files are.
 - **Your agent's AI provider still sees what your agent reads**, as with any channel: encryption protects the chat, not what nanobot sends to its model.
 - Encryption uses MLS (RFC 9420) through [mls-rs](https://github.com/awslabs/mls-rs), from the [`bluechatbox-mls`](https://pypi.org/project/bluechatbox-mls/) package, installed with this one. It's built and published by the open-source [bluechatbox/bluechatbox-mls](https://github.com/bluechatbox/bluechatbox-mls) repository, and each file has a signed build attestation (`gh attestation verify <wheel> --repo bluechatbox/bluechatbox-mls`). It has builds for macOS (Apple silicon and Intel) and Linux (x86_64 and ARM). On other computers the channel works as before, without encryption.
-- The channel keeps its encryption keys in `~/.nanobot/bluechatbox/e2e/` (readable only by you). Delete that folder and the agent becomes a new device; your app adds it back the next time you open the chat (older messages stay unreadable to it).
+- The channel keeps its encryption keys in `~/.nanobot/bluechatbox/e2e/` (readable only by you). The same folder keeps up to 5,000 recent decrypted messages as plain text (`plain.json`), because an encrypted message can be decrypted only once and your agent may need to read it again. Deleting that folder removes those copies too, and the agent becomes a new device; your app adds it back the next time you open the chat (older messages stay unreadable to it).
 
 ## Privacy and security
 

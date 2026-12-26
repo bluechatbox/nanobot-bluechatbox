@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.4
+- One message's files now have a limit together: up to 20 files, 100 MB and 2 minutes. If some are left out, the agent says so.
+
 ## 0.2.3
 - The README now says that recent decrypted messages (up to 5,000) are kept as plain text on the computer running the agent. Nothing else changed.
 

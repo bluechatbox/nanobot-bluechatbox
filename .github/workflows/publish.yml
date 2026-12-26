@@ -32,6 +32,7 @@ jobs:
           python tests/channel_sim.py
           python tests/features_sim.py
           python tests/e2e_sim.py
+          python tests/limits_sim.py
       - uses: actions/upload-artifact@v4
         with:
           name: dist

@@ -59,6 +59,7 @@ from .client import (
     state_dir,
 )
 from .groups import Groups, is_limit_error
+from .limits import MessageFiles
 from .text import (
     MAX_MESSAGE_LENGTH,
     SILENT,
@@ -773,10 +774,12 @@ class BlueChatBoxChannel(BaseChannel):
         media: list[str] = []
         problems: list[str] = []
         voice_text: list[str] = []
+        incoming = MessageFiles(lambda a, cap: self._download(a, mid, cap), MAX_IN_BYTES)
         for a in items:
-            path, problem = await self._download(a, mid)
+            path, problem = await incoming.next(a)
             if path is None:
-                problems.append(problem)
+                if problem:
+                    problems.append(problem)
                 continue
             media.append(str(path))
             mime = a.get("mime") or mimetypes.guess_type(path.name)[0] or ""
@@ -784,6 +787,8 @@ class BlueChatBoxChannel(BaseChannel):
                 heard = (await self.transcribe_audio(path)).strip()
                 if heard:
                     voice_text.append(heard)
+        if incoming.skipped:
+            problems.append(incoming.note())
         if problems:
             with suppress(Exception):
                 await self._send_text(cid, "I couldn't open: " + "; ".join(problems) + ".", reply_to=mid if group else None)
@@ -867,44 +872,46 @@ class BlueChatBoxChannel(BaseChannel):
             return (cut(body, 300) or None), x.get("author"), bool(x.get("is_ai"))
         return None, None, False
 
-    async def _download(self, a: dict[str, Any], mid: str) -> tuple[Path | None, str]:
+    async def _download(self, a: dict[str, Any], mid: str, limit: int = MAX_IN_BYTES) -> tuple[Path | None, int, str, bool]:
+        """One file of at most ``limit`` bytes: (path, size, problem, too_large)."""
         name = safe_name(a.get("name") or ("image" if a["kind"] == "image" else "file"), a.get("mime", ""))
         mb = round(MAX_IN_BYTES / 1048576)
-        if a.get("bytes") and a["bytes"] > MAX_IN_BYTES:
-            return None, f"{name} is over {mb} MB"
+        if a.get("bytes") and a["bytes"] > limit:
+            return None, 0, f"{name} is over {mb} MB", True
         data: bytes | None = None
         mime = a.get("mime") or ""
         if e2e_mod.E2e.is_file_link(a.get("url", "")):
             if not self._e2e:
-                return None, f"{name} could not be opened"
+                return None, 0, f"{name} could not be opened", False
             try:
-                got = await self._e2e.file_for(a["url"], MAX_IN_BYTES)
+                got = await self._e2e.file_for(a["url"], limit)
             except Exception as e:
                 self.logger.debug("encrypted file: {}", e)
-                return None, f"{name} is over {mb} MB" if "too large" in str(e) else f"{name} could not be opened"
+                big = "too large" in str(e)
+                return None, 0, f"{name} is over {mb} MB" if big else f"{name} could not be opened", big
             if not got:
-                return None, f"{name} could not be opened"
+                return None, 0, f"{name} could not be opened", False
             data, mime = got["bytes"], got.get("mime") or mime
         else:
             if not is_allowed_attachment_url(a["url"], (self._state or {}).get("base_url") or DEFAULT_BASE) or not self._dl:
-                return None, f"{name} could not be downloaded"
+                return None, 0, f"{name} could not be downloaded", False
             try:
                 async with self._dl.stream("GET", a["url"], headers={"User-Agent": "nanobot-bluechatbox"}) as r:
                     if r.status_code != 200:
-                        return None, f"{name} could not be downloaded"
-                    if int(r.headers.get("content-length") or 0) > MAX_IN_BYTES:
-                        return None, f"{name} is over {mb} MB"
+                        return None, 0, f"{name} could not be downloaded", False
+                    if int(r.headers.get("content-length") or 0) > limit:
+                        return None, 0, f"{name} is over {mb} MB", True
                     chunks, total = [], 0
                     async for chunk in r.aiter_bytes():
                         total += len(chunk)
-                        if total > MAX_IN_BYTES:
-                            return None, f"{name} is over {mb} MB"
+                        if total > limit:
+                            return None, 0, f"{name} is over {mb} MB", True
                         chunks.append(chunk)
                     mime = mime or (r.headers.get("content-type") or "").split(";")[0].strip()
                 data = b"".join(chunks)
             except Exception as e:
                 self.logger.debug("download failed: {}", e)
-                return None, f"{name} could not be downloaded"
+                return None, 0, f"{name} could not be downloaded", False
         from nanobot.config.paths import get_media_dir
 
         if not Path(name).suffix and mime:
@@ -914,8 +921,8 @@ class BlueChatBoxChannel(BaseChannel):
         try:
             path.write_bytes(data or b"")
         except OSError:
-            return None, f"{name} could not be saved"
-        return path, ""
+            return None, 0, f"{name} could not be saved", False
+        return path, len(data or b""), "", False
 
     # -- crash recovery ----------------------------------------------------------
 

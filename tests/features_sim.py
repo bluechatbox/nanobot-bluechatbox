@@ -270,6 +270,12 @@ async def main():
     await asyncio.sleep(0.1)
     ok(set(ch._state["inflight"]) == {"lost-g"}, "a finished turn clears it")
 
+    # one message's files together
+    pics = "look " + " ".join(f"![](https://example.com/{i}.png)" for i in range(25))
+    c.calls.clear(); await owner("many-901", CHAT, pics)
+    said = [x["content"] for x in c.named("send_message") if "couldn't open" in x["content"]]
+    ok(len(said) == 1 and said[0].count("could not be downloaded") == 20 and "5 more files" in said[0], "25 files in one message: the first 20 are tried, and the person is told about the rest")
+
     # cards
     t = card_text({"location": {"lat": 37.7956, "lng": -122.3935, "name": "Ferry Building"}, "meeting_point": True})
     ok(t.startswith("[Meeting point: 37.795600, -122.393500 (Ferry Building)"), "a meeting point reaches the agent as one")

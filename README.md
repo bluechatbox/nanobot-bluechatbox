@@ -45,7 +45,7 @@ Telegram or Discord. Messages you send while it's off are answered when it start
 - Text both ways. Replies over 4,000 characters are split into several messages at paragraph breaks.
 - Streaming: replies appear as they're written (one message, updated as it grows). Turn it off with `"streaming": false` under `channels.bluechatbox` in `~/.nanobot/config.json`.
 - Photos, files and voice notes you send reach your agent as files; voice notes are transcribed if
-  you have transcription set up in nanobot. Your agent can send images and files up to 10 MB.
+  you have transcription set up in nanobot. One message can hold up to 20 files and 100 MB. Your agent can send images and files up to 10 MB.
 - "typing…" shows while your agent works, with what it's doing when it uses a tool ("Searching the web…"),
   instead of a progress message per tool.
 - nanobot's commands work as in any chat: `/stop`, `/new`, `/status` and the rest.

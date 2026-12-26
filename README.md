@@ -48,7 +48,8 @@ Telegram or Discord. Messages you send while it's off are answered when it start
   you have transcription set up in nanobot. One message can hold up to 20 files and 100 MB. Your agent can send images and files up to 10 MB.
 - "typing…" shows while your agent works, with what it's doing when it uses a tool ("Searching the web…"),
   instead of a progress message per tool.
-- nanobot's commands work as in any chat: `/stop`, `/new`, `/status` and the rest.
+- nanobot's commands work as in any chat: `/stop`, `/new`, `/status` and the rest. Type "/" to pick a command or
+  one of your skills (in app versions that have the list).
 - Buttons: when your agent asks you something with a few answers, they show as buttons you tap.
 - Reactions: react to a message and your agent sees it with your next message.
 - Long tasks: a reply that takes a while gets a task card showing what the agent is doing, with a

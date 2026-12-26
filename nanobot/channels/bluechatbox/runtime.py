@@ -44,6 +44,7 @@ from nanobot.bus.queue import MessageBus
 from nanobot.channels.base import BaseChannel
 from nanobot.config_base import Base
 
+from . import commands as commands_mod
 from . import e2e as e2e_mod
 from . import tools as bcb_tools
 from .client import (
@@ -136,6 +137,11 @@ def _iso(ms: int | None) -> str | None:
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat() if ms else None
 
 
+# The list behind "/": everyday ones first. Left out: who may write to the agent, which BlueChatBox handles itself.
+COMMANDS_FIRST = ["new", "status", "model", "stop", "compact", "goal", "help"]
+COMMANDS_HIDDEN = {"pairing", "skill"}
+
+
 class BlueChatBoxChannel(BaseChannel):
     """Chat with your nanobot in BlueChatBox: your chats with it, and groups it's in."""
 
@@ -186,6 +192,8 @@ class BlueChatBoxChannel(BaseChannel):
         self._jobs_sig = ""
         self._jobs_sent_at = 0.0
         self._jobs_dirty = True
+        self._commands = commands_mod.Reporter()
+        self._commands_at = 0.0
         self._unsubscribe: Any = None
         self._replaying: set[str] = set()  # messages being answered again after a restart
 
@@ -258,6 +266,7 @@ class BlueChatBoxChannel(BaseChannel):
             self._save(state)
         features = who.get("features") or {}
         self._side_on = bool(features.get("side_chats"))
+        self._commands.features(who)
         self._tasks_on = bool(features.get("long_tasks"))
         self._groups.setup(str(who.get("user_id") or ""), str(who.get("username") or ""), str(who.get("name") or state.get("agent_name") or ""))
         await self._set_capabilities()
@@ -405,6 +414,7 @@ class BlueChatBoxChannel(BaseChannel):
                 for r in list(self._runs.values()):
                     if r.get("card") and not r.get("state"):
                         await self._edit_card(r, "running", strict=True)
+                self._commands.dirty = True
                 await e.resync_done(str(it.get("chat_id")), str(it["since"]) if it.get("since") else None)
                 self._resynced.add(key)
                 self.logger.info("Encryption switched {}", "on" if it.get("on") else "off")
@@ -805,6 +815,8 @@ class BlueChatBoxChannel(BaseChannel):
             if body:
                 quote = f"[Replying to {'your' if own else (author or 'a') + chr(39) + 's'} message: \"{body}\"]\n"
 
+        if from_owner and not group:
+            text = self._skill_text(text)
         first_text = text
         if group:
             instr = ""
@@ -1389,6 +1401,68 @@ class BlueChatBoxChannel(BaseChannel):
             self._jobs_dirty = True
             self.logger.info("Couldn't report scheduled jobs: {}", str(e)[:160])
 
+    # -- the list behind "/" -----------------------------------------------------
+
+    @staticmethod
+    def _own_commands() -> list[dict[str, Any]]:
+        from nanobot.command.application import builtin_command_palette
+
+        return builtin_command_palette()
+
+    def _skills(self) -> list[tuple[str, str]]:
+        """(name, description) of the skills this agent can use."""
+        ctx = (self._agent() or {}).get("ctx")
+        if not getattr(ctx, "workspace", None):
+            return []
+        from nanobot.agent.skills import SkillsLoader
+
+        off: set[str] = set()
+        with suppress(Exception):
+            from nanobot.config.loader import load_config
+
+            off = set(load_config().agents.defaults.disabled_skills or [])
+        loader = SkillsLoader(Path(ctx.workspace), disabled_skills=off)
+        return [(s["name"], loader.get_skill_description(s["name"])) for s in loader.list_skills()]
+
+    def _command_list(self) -> list[dict[str, Any]] | None:
+        try:
+            rows: list[commands_mod.Row] = [
+                (str(c["command"]), str(c["description"]), bool(c.get("accepts_args")), "command") for c in self._own_commands()]
+        except Exception:
+            return None
+        with suppress(Exception):
+            rows += [(name, description, True, "skill") for name, description in self._skills()]
+        return commands_mod.arrange(rows, COMMANDS_FIRST, COMMANDS_HIDDEN)
+
+    def _skill_text(self, text: str) -> str:
+        """nanobot calls a skill with "$name", so "/name …" from the list becomes that. Its own commands stay."""
+        m = re.match(r"^/([A-Za-z0-9][A-Za-z0-9_-]{0,31})(?=\s|$)", text.strip())
+        if not m:
+            return text
+        name = m.group(1).lower()
+        try:
+            if any(str(c["command"]).lstrip("/") == name for c in self._own_commands()):
+                return text
+            real = next((n for n, _ in self._skills() if n.lower() == name), None)
+        except Exception:
+            return text
+        return f"${real}{text.strip()[m.end():]}" if real else text
+
+    async def _report_commands(self) -> None:
+        if not self._client or (not self._commands.dirty and time.time() - self._commands_at < 600):
+            return
+        self._commands_at = time.time()
+
+        async def collect() -> list[dict[str, Any]] | None:
+            return await asyncio.to_thread(self._command_list)
+
+        try:
+            await self._commands.tick(self._client.call, collect)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            self.logger.debug("command list: {}", str(e)[:160])
+
     async def _jobs_loop(self) -> None:
         await asyncio.sleep(2)
         first = True
@@ -1396,6 +1470,7 @@ class BlueChatBoxChannel(BaseChannel):
             try:
                 await self._report_jobs(force=first)
                 first = False
+                await self._report_commands()
             except asyncio.CancelledError:
                 return
             except Exception as e:

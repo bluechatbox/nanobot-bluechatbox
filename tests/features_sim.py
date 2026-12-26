@@ -276,6 +276,20 @@ async def main():
     said = [x["content"] for x in c.named("send_message") if "couldn't open" in x["content"]]
     ok(len(said) == 1 and said[0].count("could not be downloaded") == 20 and "5 more files" in said[0], "25 files in one message: the first 20 are tried, and the person is told about the rest")
 
+    # -- the list behind "/" ------------------------------------------------------------------------------------
+    c.calls.clear(); ch._commands.features({"features": {"command_list": True}}); ch._commands._wait_until = 0; ch._commands.dirty = True
+    ch._skills = lambda: [("weather", "Check the weather"), ("new", "clash")]
+    await ch._report_commands(); await ch._report_commands()
+    [r] = c.named("report_commands"); names = [x["name"] for x in r["commands"]]
+    ok(names[:4] == ["new", "status", "model", "stop"] and "pairing" not in names and len(set(names)) == len(names), "nanobot's commands are reported once, everyday ones first")
+    ok(r["commands"][-1] == {"name": "weather", "description": "Check the weather", "takes_text": True, "group": "skill"}, "...then its skills")
+    await drain(bus)
+    await owner("s101", CHAT, "/weather Paris tomorrow")
+    ok((await drain(bus))[-1].content.endswith("$weather Paris tomorrow"), "a skill picked from the list reaches nanobot the way it calls skills")
+    await owner("s102", CHAT, "/status")
+    ok((await drain(bus))[-1].content == "/status", "nanobot's own commands stay as they are")
+    ch._skills = type(ch)._skills.__get__(ch)
+
     # cards
     t = card_text({"location": {"lat": 37.7956, "lng": -122.3935, "name": "Ferry Building"}, "meeting_point": True})
     ok(t.startswith("[Meeting point: 37.795600, -122.393500 (Ferry Building)"), "a meeting point reaches the agent as one")

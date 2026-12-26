@@ -368,7 +368,12 @@ class BlueChatBoxChannel(BaseChannel):
             self._e2e = e
             self._schedule_resync()
 
+        def devices_added() -> None:  # the owner's new phone or browser can't open what was encrypted before it joined
+            self._jobs_dirty = self._commands.dirty = True
+            self._spawn(self._resend_titles())
+
         e.on_ready = ready
+        e.on_devices_added = devices_added
         self._client.e2e = e  # the guard is in from the start, whether or not encryption starts
         try:
             if not await e.start():

@@ -9,6 +9,9 @@ from .client import (
     DEFAULT_BASE,
     BcbClient,
     BcbError,
+    account_removed,
+    forget_agent,
+    greeting,
     is_connected_state,
     load_state,
     save_state,
@@ -38,6 +41,10 @@ async def connect(force: bool = False, base_url: str | None = None) -> bool:
 
 async def _connect(force: bool, base_url: str | None) -> bool:
     state = load_state()
+    if state and not force and await account_removed(state):
+        print(f"{state.get('agent_name')} was removed in BlueChatBox. Connecting a new agent.")
+        forget_agent(state)
+        state = None
     if is_connected_state(state) and not force:
         print(f"Already connected as {state.get('agent_name')} (owner: {state.get('owner_name') or state.get('owner_user_id')}).")
         print("To start over with a new agent account: nanobot channels login bluechatbox --force")
@@ -104,7 +111,7 @@ async def _connect(force: bool, base_url: str | None) -> bool:
         try:
             await client.call("send_message", {
                 "chat_id": state["owner_chat_id"],
-                "content": "Hi! I'm your nanobot, now connected to BlueChatBox. What can I help you with?",
+                "content": greeting(dm, "plain", "Hi! I'm your nanobot, now connected to BlueChatBox. What can I help you with?"),
             })
         except BcbError:
             pass

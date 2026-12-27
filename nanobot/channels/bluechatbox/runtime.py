@@ -53,6 +53,8 @@ from .client import (
     BcbAuthError,
     BcbClient,
     BcbError,
+    confirm_removed,
+    forget_agent,
     is_connected_state,
     load_state,
     save_state,
@@ -78,6 +80,7 @@ from .text import (
 
 POLL_SECONDS = 25
 RECONNECT_BACKOFF = [1, 2, 5, 10, 30, 60]
+AUTH_TRIES = 6  # refused sign-ins in a row before giving up (about 50 seconds)
 MAX_OUT_BYTES = 10 * 1024 * 1024  # send_file data_base64 limit
 MAX_IN_BYTES = 20 * 1024 * 1024
 TYPING_REFRESH_SECONDS = 8.0
@@ -251,9 +254,11 @@ class BlueChatBoxChannel(BaseChannel):
             try:
                 who = await self._client.call("whoami")
                 break
-            except BcbAuthError:
-                raise
             except Exception as e:
+                if await confirm_removed(state, e):
+                    raise self._removed_by_owner() from None
+                if isinstance(e, BcbAuthError):
+                    raise
                 delay = RECONNECT_BACKOFF[min(backoff, len(RECONNECT_BACKOFF) - 1)]
                 backoff += 1
                 self.logger.warning("Could not reach BlueChatBox ({}); retrying in {}s", e, delay)
@@ -324,6 +329,13 @@ class BlueChatBoxChannel(BaseChannel):
         if self._dl:
             await self._dl.aclose()
             self._dl = None
+
+    def _removed_by_owner(self) -> BcbAuthError:
+        """The owner removed this agent in BlueChatBox: forget its sign-in; the caller stops the channel."""
+        state = self._state or {}
+        forget_agent(state)
+        self._running = False
+        return BcbAuthError(f"\"{state.get('agent_name') or 'This agent'}\" was removed in BlueChatBox. To connect again, run: nanobot channels login bluechatbox")
 
     def _save(self, state: dict[str, Any]) -> None:
         try:
@@ -647,11 +659,11 @@ class BlueChatBoxChannel(BaseChannel):
         return args
 
     async def _poll_loop(self) -> None:
-        backoff = 0
+        backoff = refused = 0
         while self._running:
             try:
                 r = await self._client.call("wait_for_messages", self._poll_args(), timeout=POLL_SECONDS + 35)
-                backoff = 0
+                backoff = refused = 0
                 r = r or {}
                 if r.get("e2e_resync"):
                     self._schedule_resync(r.get("e2e_resync"))
@@ -682,11 +694,17 @@ class BlueChatBoxChannel(BaseChannel):
                     self._save(self._state)
             except asyncio.CancelledError:
                 raise
-            except BcbAuthError:
-                raise
             except Exception as e:
                 if not self._running:
                     return
+                if await confirm_removed(self._state or {}, e):
+                    if self._running:
+                        raise self._removed_by_owner() from None
+                    return
+                if isinstance(e, BcbAuthError):
+                    refused += 1  # once can be a hiccup at BlueChatBox: give up only when it keeps saying no
+                    if refused >= AUTH_TRIES:
+                        raise
                 delay = RECONNECT_BACKOFF[min(backoff, len(RECONNECT_BACKOFF) - 1)]
                 backoff += 1
                 self.logger.warning("BlueChatBox poll error ({}); retrying in {}s", e, delay)

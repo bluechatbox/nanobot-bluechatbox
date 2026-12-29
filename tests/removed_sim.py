@@ -6,7 +6,7 @@ import asyncio, builtins, contextlib, io, sys, tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from standin import BASE, st, state
+from standin import BASE, EARLY, first_look, st, state
 from nanobot.bus.queue import MessageBus
 from nanobot.channels.bluechatbox import client, runtime as rt, setup_flow
 from loguru import logger
@@ -57,5 +57,8 @@ async def main():
     ok([x for x in st.calls if x[0] == "send_message"][-1][1]["content"] == "你好！", "the first hello is in the owner's language")
     st.greetings = None; await login(["Fox 3", "koala", "y"], force=True)
     ok([x for x in st.calls if x[0] == "send_message"][-1][1]["content"].startswith("Hi! I'm your nanobot"), "without a greeting from BlueChatBox: the English one")
+    st.early = EARLY; st.calls.clear(); ch, t = await up()
+    ok(first_look().get("new-chat") == 0 and ch.bus.inbound_size == 1, "what the owner wrote before the first start is answered, not skipped")
+    with contextlib.suppress(Exception): await ch.stop()
 
 asyncio.run(main()); print(f"All {n} checks passed.")

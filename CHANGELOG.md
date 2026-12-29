@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.8
+- A message you write right after approving your agent, before it runs for the first time, is now answered instead of skipped.
+
 ## 0.2.7
 - If you remove the agent in BlueChatBox, nanobot now says so and lets you connect again straight away, instead of trying to reconnect.
 - The agent's first hello is in the language you use BlueChatBox in.

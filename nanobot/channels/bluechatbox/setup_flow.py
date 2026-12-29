@@ -105,6 +105,8 @@ async def _connect(force: bool, base_url: str | None) -> bool:
         state["owner_user_id"] = owner.get("user_id")
         state["owner_name"] = owner_name
         state["owner_chat_id"] = dm.get("chat_id")
+        # A new chat, read from its beginning: what the owner writes before the first start is answered, not skipped.
+        state["cursor"] = {state["owner_chat_id"]: 0}
         for k in ("claim_code", "claim_uri", "owner_requested"):
             state.pop(k, None)
         save_state(state)

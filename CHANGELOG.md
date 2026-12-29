@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.9
+- A side chat's Instructions are now followed with end-to-end encryption on too, and handed back after you sign in on a new device.
+
 ## 0.2.8
 - A message you write right after approving your agent, before it runs for the first time, is now answered instead of skipped.
 

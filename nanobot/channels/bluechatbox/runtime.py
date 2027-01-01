@@ -294,6 +294,13 @@ class BlueChatBoxChannel(BaseChannel):
         self._spawn(self._jobs_loop())
         self._spawn(self._recover())
         self.logger.info("Connected to BlueChatBox as {}", state.get("agent_name") or "agent")
+        if state.get("hello"):  # just connected by `nanobot channels login`: an answer to it is read from here on
+            try:
+                await self._client.call("send_message", {"chat_id": state["owner_chat_id"], "content": state["hello"]})
+                state.pop("hello", None)
+                self._save(state)
+            except Exception as e:
+                self.logger.warning("Couldn't say hello yet: {}", e)
         try:
             await self._poll_loop()
         finally:

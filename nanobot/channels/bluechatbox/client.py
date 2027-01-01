@@ -18,7 +18,7 @@ from typing import Any, Dict, Optional
 import httpx
 
 DEFAULT_BASE = "https://bluechatbox.com"
-VERSION = "0.2.9"
+VERSION = "0.2.10"
 # Send our own User-Agent: some default client signatures are refused by the BlueChatBox firewall.
 USER_AGENT = f"nanobot-bluechatbox/{VERSION}"
 

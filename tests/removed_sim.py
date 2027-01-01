@@ -27,6 +27,8 @@ async def up(tries=6):
     ch = rt.BlueChatBoxChannel({"enabled": True, "stateDir": str(client.state_dir())}, MessageBus())
     t = asyncio.create_task(ch.start()); await asyncio.sleep(0.6); return ch, t
 
+setup_flow._nanobot = lambda *a: (0, "Running: no")  # never the nanobot of whoever runs this test
+
 async def login(answers, **kw):
     out, it = io.StringIO(), iter(answers); real = builtins.input
     builtins.input = lambda p="": next(it)
@@ -54,11 +56,40 @@ async def main():
     with contextlib.suppress(Exception): await ch.stop()
     st.status = "removed"; st.greetings = {"plain": "你好！"}; r, out = await login(["Fox 2", "koala", "y"])
     ok(r and "Connecting a new agent" in out and client.load_state()["agent_id"] == "new-1", "login starts fresh without --force")
-    ok([x for x in st.calls if x[0] == "send_message"][-1][1]["content"] == "你好！", "the first hello is in the owner's language")
+    ok(client.load_state()["hello"] == "你好！" and not [x for x in st.calls if x[0] == "send_message"] and "One step left" in out, "the first hello is in the owner's language, and waits for the gateway")
     st.greetings = None; await login(["Fox 3", "koala", "y"], force=True)
-    ok([x for x in st.calls if x[0] == "send_message"][-1][1]["content"].startswith("Hi! I'm your nanobot"), "without a greeting from BlueChatBox: the English one")
+    ok(client.load_state()["hello"].startswith("Hi! I'm your nanobot"), "without a greeting from BlueChatBox: the English one")
     st.early = EARLY; st.calls.clear(); ch, t = await up()
     ok(first_look().get("new-chat") == 0 and ch.bus.inbound_size == 1, "what the owner wrote before the first start is answered, not skipped")
+    await asyncio.sleep(0.5)
+    hellos = lambda: len([x for x in st.calls if x[0] == "send_message" and x[1]["content"].startswith("Hi! I'm your")])
+    ok(hellos() == 1 and "hello" not in client.load_state(), "the gateway says hello once it's connected")
     with contextlib.suppress(Exception): await ch.stop()
+    ch, t = await up(); await asyncio.sleep(0.3); ok(hellos() == 1, "...and not again at the next start")
+    with contextlib.suppress(Exception): await ch.stop()
+
+    # the last step: what is offered, and what is run
+    setup = setup_flow; setup.HELLO_WAIT = 0.6
+    def last(status, answer, code=0, hello=True, enable=0):
+        client._write_state(state("new-1", hello="hi")); ran, asked = [], []
+        def nanobot(*a):
+            ran.append(" ".join(a))
+            if a == ("gateway", "status"): return 0, status
+            if a[0] == "plugins": return enable, "nope" if enable else ""
+            if hello: client._write_state(state("new-1"))
+            return code, ""
+        setup._nanobot = nanobot; setup._yes = lambda q: (asked.append(q), answer)[1]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out): setup._bring_up(client.load_state())
+        return ran[2:], asked, out.getvalue()
+    OFF, BACK, FRONT = "Running: no\nReason: not_started", "Running: yes\nLaunch Mode: background", "Running: yes\nLaunch Mode: foreground"
+    ran, asked, out = last(OFF, True); ok(ran == ["gateway --background"] and "ready to answer" in out, "not running, yes: starts it in the background, then ready")
+    ran, asked, out = last(OFF, False); ok(not ran and "nanobot gateway --background" in out, "...no, or no terminal: nothing is started, and it says how")
+    ran, asked, out = last(BACK, True); ok(ran == ["gateway restart"] and "ready to answer" in out and "stops what it's doing" in asked[0], "running in the background, yes: restarts it")
+    ran, asked, out = last(BACK, False); ok(not ran and "nanobot gateway restart" in out, "...no: nothing is restarted")
+    ran, asked, out = last(FRONT, True); ok(not ran and not asked and "Ctrl+C" in out, "running in some window: never stopped from here")
+    ran, asked, out = last(BACK, True, code=1, hello=False); ok("ready to answer" not in out and "One step left" in out, "the restart failed: it doesn't say it's ready")
+    ran, asked, out = last(OFF, True, enable=1); ok(not ran and "nanobot plugins enable bluechatbox" in out, "the channel couldn't be switched on: says so, starts nothing")
+    ok(setup._selectors(["--home", "/a b", "channels", "login", "bluechatbox", "-c", "x.json"]) == (["--home", "/a b"], ["--config", "x.json"]) and setup._selectors(["--home=/h"]) == (["--home", "/h"], []), "the next commands are about the same nanobot")
 
 asyncio.run(main()); print(f"All {n} checks passed.")

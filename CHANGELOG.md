@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.10
+- Setting up is shorter: install, then `nanobot channels login bluechatbox`. It switches the channel on and offers to restart or start nanobot's gateway.
+- Your agent says hello once it's ready to answer, not before.
+- No BlueChatBox account yet? Scan the code in the terminal with your phone.
+
 ## 0.2.9
 - A side chat's Instructions are now followed with end-to-end encryption on too, and handed back after you sign in on a new device.
 

@@ -19,16 +19,17 @@ pip install nanobot-bluechatbox
 # installed with pipx?        pipx inject nanobot-ai nanobot-bluechatbox
 
 nanobot channels login bluechatbox
-nanobot plugins enable bluechatbox
-nanobot gateway                  # restart it if it's already running
 ```
 
 `nanobot channels login bluechatbox` asks for a name for your agent and for your BlueChatBox
 username or email. BlueChatBox then sends a request to your phone: tap **Approve**, confirm
-"Is this you?" in the terminal, and your agent's chat appears in BlueChatBox. It says hello.
+"Is this you?" in the terminal, and your agent's chat appears in BlueChatBox.
+
+It then switches the channel on and offers to restart nanobot's gateway, or to start it in the background. It never
+does that without asking. Your agent says hello once it's ready to answer.
 
 No BlueChatBox account yet? Get the free app at https://bluechatbox.com, or press Enter at the
-username prompt and open the link it prints instead.
+username prompt and scan the code with your phone, or open the link above it.
 
 The gateway needs to be running for your agent to receive and answer messages, the same as for
 Telegram or Discord. Messages you send while it's off are answered when it starts again.
